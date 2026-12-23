@@ -11,13 +11,14 @@ Each worktree serves ONE purpose:
 - Specific repo operation (scoped)
 - Never use worktree for unrelated work
 
-## Pattern 2: Atomic Operations
+## Pattern 2: Isolated, Saved Steps
 
-All worktree mutations must be atomic:
-- Create worktree with fresh clone (no state carries over)
-- Do work in isolated context
-- Commit or discard (no partial states)
-- Clean up worktree when done
+- Create the worktree from a freshly fetched base (no state carries over)
+- Do work in that folder only
+- Commit and push each step that works
+- Never discard changes just to get back to a clean state. Commit them to a
+  branch first
+- Clean up the worktree when done (Pattern 3)
 
 ## Pattern 3: State Preservation
 
@@ -31,30 +32,35 @@ Before removing worktree:
 
 Worktree paths must be:
 - Deterministic (same path = same work)
-- Scoped (never in home directory)
+- Beside the main copy, never inside it (see README, "AS path placement")
+- On a disk that survives a restart (never under `/tmp`)
 - Explicit (never guessed from context)
 
-Example safe path:
+Example safe path, run from the main copy:
 ```
-/tmp/work-on-skill-of-worktree-stewardship-feature-branch/
+../worktree-stewardship.feature-branch/
 ```
 
 Not safe:
 ```
-~/worktree/  # home directory
-./temp/      # relative path
+/tmp/work/   # a system may empty this at restart
+./temp/      # inside the main copy
 /work/       # shared, unscoped
 ```
 
 ## Pattern 5: Restart Safety
 
-After restart, worktree may still exist:
-1. Check if path exists
-2. If yes: verify branch and remote match intention
-3. If diverged: discard and clone fresh
-4. If matches: resume work
+After restart, the worktree may still exist, with work in it:
+1. Check if the path exists
+2. If yes: run `git status` and `git fetch`, and compare the branch with its
+   remote
+3. If it has uncommitted files or unpushed commits: commit and push those first
+4. If it then differs from its remote or its base: merge or rebase your own
+   branch. If that's hard, push it as it is and start a new worktree
+5. If it matches: resume work
 
-Never assume worktree state across restarts.
+Never assume worktree state across restarts, and never delete a worktree to
+fix one. `git worktree remove` without `--force` refuses while files are unsaved.
 
 ## Pattern 6: Lock Prevention
 
